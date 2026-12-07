@@ -3,9 +3,24 @@
 
 /// <reference types="emdash/locals" />
 
-import type { ContentBylineCredit } from "emdash";
+import type { BylineSummary, ContentBylineCredit, TaxonomyTerm, PortableTextBlock } from 'emdash';
 
-declare module "emdash" {
+export interface Page {
+  id: string;
+  slug: string | null;
+  status: string;
+  title: string;
+  content?: PortableTextBlock[];
+  createdAt: Date;
+  updatedAt: Date;
+  publishedAt: Date | null;
+  byline?: BylineSummary | null;
+  bylines?: ContentBylineCredit[];
+  terms?: Record<string, TaxonomyTerm[]>;
+}
+
+declare module 'emdash' {
   interface EmDashCollections {
+    pages: Page;
   }
 }

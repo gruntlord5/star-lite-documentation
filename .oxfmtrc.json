@@ -1,0 +1,16 @@
+{
+  "singleQuote": true,
+  "ignorePatterns": [
+    "**/*.css",
+    "public/**",
+    "vendor/**",
+    "workers/vendor/**",
+    "app/generated/**",
+    "build/**",
+    "data/**",
+    "reference/admin-capture/**",
+    "reference/shopifyql/analytics-ui.original.js",
+    "reference/tom/**",
+    "tests/fixtures/gem/**"
+  ]
+}

@@ -11,19 +11,21 @@
  *   })
  */
 
+import { fileURLToPath } from 'node:url';
+
 export interface DODatabaseConfig {
-	/** Durable Object binding name */
-	binding: string;
-	/** DO instance name — used with idFromName (default: "production") */
-	name?: string;
-	/** DO instance ID hex string — used with idFromString (takes precedence over name) */
-	id?: string;
+  /** Durable Object binding name */
+  binding: string;
+  /** DO instance name — used with idFromName (default: "production") */
+  name?: string;
+  /** DO instance ID hex string — used with idFromString (takes precedence over name) */
+  id?: string;
 }
 
 export function doDatabase(config: DODatabaseConfig) {
-	return {
-		entrypoint: new URL("./runtime.ts", import.meta.url).pathname,
-		config,
-		type: "sqlite" as const,
-	};
+  return {
+    entrypoint: fileURLToPath(new URL('./runtime.ts', import.meta.url)),
+    config,
+    type: 'sqlite' as const,
+  };
 }

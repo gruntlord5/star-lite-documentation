@@ -27,7 +27,7 @@
         {
           "type": "custom",
           "label": "Guides",
-          "url": "",
+          "url": "#",
           "children": [
             {
               "type": "custom",
@@ -74,7 +74,7 @@
         {
           "type": "custom",
           "label": "Components",
-          "url": "",
+          "url": "#",
           "children": [
             {
               "type": "custom",
@@ -141,7 +141,7 @@
         {
           "type": "custom",
           "label": "Reference",
-          "url": "",
+          "url": "#",
           "children": [
             {
               "type": "custom",
