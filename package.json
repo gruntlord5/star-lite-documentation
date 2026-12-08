@@ -20,7 +20,7 @@
     "kysely": "^0.29.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "star-lite-docs": "^0.3.2",
+    "star-lite-docs": "^0.3.3",
     "use-sync-external-store": "^1.6.0"
   },
   "devDependencies": {
