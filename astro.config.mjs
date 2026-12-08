@@ -1,11 +1,10 @@
 // @ts-check
 import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
-import { r2 } from '@emdash-cms/cloudflare';
+import { durableObjects, r2 } from '@emdash-cms/cloudflare';
 import { defineConfig } from 'astro/config';
 import emdash from 'emdash/astro';
 import { starLiteDocs, starLiteBlocks } from 'star-lite-docs';
-import { doDatabase } from './src/do-database/index.ts';
 import { discord } from './src/auth/discord.ts';
 
 export default defineConfig({
@@ -20,21 +19,11 @@ export default defineConfig({
       },
     }),
     emdash({
-      database: doDatabase({ binding: 'DOCS_DB' }),
+      database: durableObjects({ binding: 'DOCS_DB', name: 'production' }),
       storage: r2({ binding: 'MEDIA' }),
       plugins: [starLiteBlocks()],
       authProviders: [discord()],
     }),
   ],
   devToolbar: { enabled: false },
-  vite: {
-    optimizeDeps: {
-      include: [
-        'use-sync-external-store/shim',
-        'use-sync-external-store/shim/with-selector',
-        'emdash > use-sync-external-store/shim',
-        'emdash > use-sync-external-store/shim/with-selector',
-      ],
-    },
-  },
 });
