@@ -1,42 +1,59 @@
 ---
 title: Cards
-description: Display content in styled card boxes with optional icons.
+description: Learn how to use cards in Star-Lite Docs to display content in a box.
 ---
 
-Cards group related content in a visually distinct box with an optional icon and color accent.
+To display content in a box matching Star-Lite’s styles, use the `<Card>` component.
+
+<Card title="Moons" icon="moon">
+	Io, Europa, Ganymede
+</Card>
 
 ## Block type
 
 `star-lite.card`
 
-## Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `title` | string | Card heading |
-| `icon` | string | Icon name from the [icon set](/reference/icons) |
-| `color` | string | Accent color: `purple`, `orange`, `green`, `red`, `blue` |
-| `content` | string | Card body text |
-
 ## Usage
 
-Add a card from the admin block picker. The title and icon appear at the top of the card, with the content below. Cards are useful for highlighting features, summarizing concepts, or creating visual groupings.
+Display a card using the `<Card>` component and provide a [`title`](#title) for the card.
 
-Cards can be placed individually or inside a [Card Grid](/components/card-grids) for multi-column layouts.
+<Example>
+<Card title="Check this out">Interesting content you want to highlight.</Card>
+</Example>
 
-## Example
+### Add icons to cards
 
-A card with an icon looks like this:
+Include an icon in a card using the [`icon`](#icon) attribute set to the name of [one of Star-Lite’s built-in icons](/reference/icons).
 
-```json
-{
-  "_type": "star-lite.card",
-  "title": "Visual Editing",
-  "icon": "pencil",
-  "content": "Click any text on the page to edit it in place."
-}
-```
+<Example>
+<Card title="Stars" icon="star">
+	Sirius, Vega, Betelgeuse
+</Card>
+</Example>
 
-## Visual editing
+### Group cards
 
-With Edit mode on, hover over a card and click **Edit** to modify its title, icon, color, and content inline.
+Display multiple cards side-by-side when there’s enough space by grouping them using the [`<CardGrid>`](/components/card-grids) component. See the [“Group cards”](/components/card-grids#group-cards) guide for an example.
+
+## `<Card>` Props
+
+The `<Card>` component accepts the following props:
+
+### `title`
+
+**required**  
+**type:** `string`
+
+The title of the card to display.
+
+### `icon`
+
+**type:** `string`
+
+A card can include an `icon` attribute set to the name of [one of Star-Lite’s built-in icons](/reference/icons).
+
+### `color`
+
+**type:** `'purple' | 'orange' | 'green' | 'red' | 'blue'`
+
+The accent color of the card’s icon. When not set, the color is chosen by the card’s position on the page.

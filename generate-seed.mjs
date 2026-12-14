@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { parseComponent } from './node_modules/star-lite-docs/src/blocks/content.ts';
 
 const DOCS_DIR = join(import.meta.dirname, 'starlight-docs');
 const OUT = join(import.meta.dirname, '.emdash', 'seed.json');
@@ -60,7 +61,13 @@ function parseInline(text) {
     } else if (match[6] !== undefined) {
       const linkKey = key();
       markDefs.push({ _key: linkKey, _type: 'link', href: match[7] });
-      spans.push({ _type: 'span', _key: key(), text: match[6], marks: [linkKey] });
+      const codeText = match[6].match(/^`([^`]+)`$/)?.[1];
+      spans.push({
+        _type: 'span',
+        _key: key(),
+        text: codeText ?? match[6],
+        marks: codeText ? ['code', linkKey] : [linkKey],
+      });
     } else if (match[9]) {
       spans.push({ _type: 'span', _key: key(), text: match[9], marks: ['em'] });
     } else if (match[11]) {
@@ -85,12 +92,24 @@ function stripMdx(body) {
   const lines = body.split('\n');
   const out = [];
   let skip = false;
+  let fence = '';
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trim();
 
-    // Skip import statements
+    // Code fences are kept as written, import lines included
+    const fenceMatch = trimmed.match(/^`{3,}/);
+    if (fenceMatch && !skip) {
+      if (!fence) fence = fenceMatch[0];
+      else if (fenceMatch[0].length >= fence.length && trimmed === fenceMatch[0]) fence = '';
+    }
+    if (fence && !fenceMatch) {
+      out.push(line);
+      continue;
+    }
+
+    // Skip MDX import statements
     if (trimmed.startsWith('import ')) continue;
 
     // Skip custom non-star-lite components we can't convert
@@ -143,7 +162,9 @@ function mdxToBlocks(lines) {
     // ── Fenced code blocks ──
     if (trimmed.startsWith('```') || trimmed.startsWith('````')) {
       const fence = trimmed.startsWith('````') ? '````' : '```';
-      const lang = trimmed.slice(fence.length).replace(/\s.*/, '').trim();
+      const info = trimmed.slice(fence.length).trim();
+      const lang = info.replace(/\s.*/, '');
+      const meta = info.slice(lang.length).trim();
       const codeLines = [];
       i++;
       while (i < lines.length && !lines[i].trim().startsWith(fence)) {
@@ -156,6 +177,7 @@ function mdxToBlocks(lines) {
         _key: key(),
         language: lang || 'text',
         code: codeLines.join('\n'),
+        ...(meta && { meta }),
       });
       continue;
     }
@@ -182,196 +204,11 @@ function mdxToBlocks(lines) {
       continue;
     }
 
-    // ── <Aside> component ──
-    const asideCompMatch = trimmed.match(/^<Aside\s*(.*?)>/);
-    if (asideCompMatch) {
-      const propsStr = asideCompMatch[1];
-      const type = propsStr.match(/type="(\w+)"/)?.[1] || 'note';
-      const title = propsStr.match(/title="([^"]+)"/)?.[1] || '';
-      const contentLines = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('</Aside>')) {
-        contentLines.push(lines[i]);
-        i++;
-      }
-      i++; // skip </Aside>
-      blocks.push({
-        _type: 'star-lite.aside',
-        _key: key(),
-        type,
-        title,
-        content: contentLines.join('\n').trim(),
-      });
-      continue;
-    }
-
-    // ── <Tabs> ──
-    if (trimmed.startsWith('<Tabs')) {
-      const tabs = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('</Tabs>')) {
-        const tabMatch = lines[i].trim().match(/^<TabItem\s+label="([^"]+)".*?>/);
-        if (tabMatch) {
-          const label = tabMatch[1];
-          const tabContent = [];
-          i++;
-          while (i < lines.length && !lines[i].trim().startsWith('</TabItem>')) {
-            tabContent.push(lines[i]);
-            i++;
-          }
-          i++; // skip </TabItem>
-          tabs.push({ label, content: tabContent.join('\n').trim() });
-        } else {
-          i++;
-        }
-      }
-      i++; // skip </Tabs>
-      if (tabs.length > 0) {
-        blocks.push({
-          _type: 'star-lite.tabs',
-          _key: key(),
-          tabsJson: JSON.stringify(tabs),
-        });
-      }
-      continue;
-    }
-
-    // ── <CardGrid> ──
-    if (trimmed.startsWith('<CardGrid')) {
-      const cards = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('</CardGrid>')) {
-        const cardLine = lines[i].trim();
-        const cardMatch = cardLine.match(/^<Card\s+(.*?)>/);
-        if (cardMatch) {
-          const title = cardMatch[1].match(/title="([^"]+)"/)?.[1] || '';
-          const icon = cardMatch[1].match(/icon="([^"]+)"/)?.[1] || '';
-          const contentLines = [];
-          i++;
-          while (i < lines.length && !lines[i].trim().startsWith('</Card>')) {
-            contentLines.push(lines[i]);
-            i++;
-          }
-          i++; // skip </Card>
-          cards.push({ title, icon, content: contentLines.join('\n').trim() });
-        } else {
-          i++;
-        }
-      }
-      i++; // skip </CardGrid>
-      if (cards.length > 0) {
-        blocks.push({
-          _type: 'star-lite.cardGrid',
-          _key: key(),
-          cardsJson: JSON.stringify(cards),
-        });
-      }
-      continue;
-    }
-
-    // ── Standalone <Card> (outside CardGrid) ──
-    const cardMatch = trimmed.match(/^<Card\s+(.*?)>/);
-    if (cardMatch && !trimmed.endsWith('/>')) {
-      const title = cardMatch[1].match(/title="([^"]+)"/)?.[1] || '';
-      const icon = cardMatch[1].match(/icon="([^"]+)"/)?.[1] || '';
-      const contentLines = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('</Card>')) {
-        contentLines.push(lines[i]);
-        i++;
-      }
-      i++; // skip </Card>
-      blocks.push({
-        _type: 'star-lite.card',
-        _key: key(),
-        title,
-        icon,
-        content: contentLines.join('\n').trim(),
-      });
-      continue;
-    }
-
-    // ── <LinkCard> (self-closing) ──
-    const linkCardMatch = trimmed.match(/^<LinkCard\s+(.*?)\/>/);
-    if (linkCardMatch) {
-      const title = linkCardMatch[1].match(/title="([^"]+)"/)?.[1] || '';
-      const href = linkCardMatch[1].match(/href="([^"]+)"/)?.[1] || '';
-      const description = linkCardMatch[1].match(/description="([^"]+)"/)?.[1] || '';
-      blocks.push({
-        _type: 'star-lite.linkCard',
-        _key: key(),
-        title,
-        href,
-        description,
-      });
-      i++;
-      continue;
-    }
-
-    // ── <FileTree> ──
-    if (trimmed.startsWith('<FileTree>') || trimmed.startsWith('<FileTree ')) {
-      const treeLines = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('</FileTree>')) {
-        treeLines.push(lines[i]);
-        i++;
-      }
-      i++; // skip </FileTree>
-      blocks.push({
-        _type: 'star-lite.fileTree',
-        _key: key(),
-        treeHtml: treeLines.join('\n').trim(),
-      });
-      continue;
-    }
-
-    // ── <Steps> ──
-    if (trimmed.startsWith('<Steps>') || trimmed.startsWith('<Steps ')) {
-      const stepLines = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('</Steps>')) {
-        stepLines.push(lines[i]);
-        i++;
-      }
-      i++; // skip </Steps>
-      // Parse numbered steps
-      const steps = [];
-      let currentStep = [];
-      for (const sl of stepLines) {
-        const stepMatch = sl.match(/^\d+\.\s+(.+)/);
-        if (stepMatch) {
-          if (currentStep.length) steps.push({ content: currentStep.join('\n').trim() });
-          currentStep = [stepMatch[1]];
-        } else if (sl.trim()) {
-          currentStep.push(sl);
-        }
-      }
-      if (currentStep.length) steps.push({ content: currentStep.join('\n').trim() });
-      if (steps.length > 0) {
-        blocks.push({
-          _type: 'star-lite.steps',
-          _key: key(),
-          stepsJson: JSON.stringify(steps),
-        });
-      }
-      continue;
-    }
-
-    // ── <LinkButton> ──
-    const linkBtnMatch = trimmed.match(/^<LinkButton\s+(.*?)>(.*?)<\/LinkButton>/);
-    if (linkBtnMatch) {
-      const href = linkBtnMatch[1].match(/href="([^"]+)"/)?.[1] || '';
-      const icon = linkBtnMatch[1].match(/icon="([^"]+)"/)?.[1] || '';
-      const variant = linkBtnMatch[1].match(/variant="([^"]+)"/)?.[1] || 'primary';
-      blocks.push({
-        _type: 'star-lite.linkButton',
-        _key: key(),
-        text: linkBtnMatch[2].trim(),
-        href,
-        icon,
-        variant,
-      });
-      i++;
+    // ── Component tags (<Aside>, <Tabs>, <Card>, <Example>, …), parsed as the site parses them ──
+    const component = parseComponent(lines, i);
+    if (component) {
+      blocks.push({ ...component.node, _key: key() });
+      i = component.next;
       continue;
     }
 
@@ -544,11 +381,15 @@ function mdxToBlocks(lines) {
       !/^\s*\d+\.\s/.test(lines[i]) &&
       !/^(-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim())
     ) {
-      paraLines.push(lines[i].trim());
+      paraLines.push(lines[i]);
       i++;
     }
     if (paraLines.length > 0) {
-      const { spans, markDefs } = parseInline(paraLines.join(' '));
+      // A line ending in two spaces is a hard line break
+      const text = paraLines
+        .map((l, n) => l.trim() + (n === paraLines.length - 1 ? '' : / {2,}$/.test(l) ? '\n' : ' '))
+        .join('');
+      const { spans, markDefs } = parseInline(text);
       blocks.push({ _type: 'block', _key: key(), style: 'normal', markDefs, children: spans });
       continue;
     }

@@ -1,48 +1,57 @@
 ---
 title: Code
-description: Display syntax-highlighted code blocks.
+description: Learn how to display syntax highlighted code in Star-Lite Docs.
 ---
 
-Code blocks render syntax-highlighted code using [Expressive Code](https://expressive-code.com/) with bundled Night Owl dark and light themes.
+The code block renders syntax highlighted code. It is useful when the code comes from somewhere other than the page text, for example code pasted into the admin or fetched from external sources.
+
+```md title="example.md" ins={3}
+## Welcome
+
+Hello from **space**!
+```
 
 ## Block type
 
 `code`
 
-## Fields
+## Usage
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `language` | string | Language identifier (e.g. `ts`, `bash`, `json`, `css`) |
-| `code` | string | The code content |
+Use a fenced code block to render syntax highlighted code. Put [Expressive Code](https://expressive-code.com/) options such as a file title or text to mark after the language.
 
-## Markdown mode
+See the [Expressive Code “Code Component” docs](https://expressive-code.com/key-features/code-component/) for full details on the available options.
 
-In markdown mode, code blocks use standard fenced code block syntax:
-
-````markdown
-```ts
-const greeting = "Hello, Star-Lite!";
-console.log(greeting);
+<Example>
+```js title="example.js" "file" "CMS"
+console.log('This could come from a file or CMS!');
 ```
-````
+</Example>
 
-The language identifier after the opening fence determines syntax highlighting.
+## Code block fields
 
-## Supported languages
+The code block accepts the following fields:
 
-Expressive Code supports all languages that Shiki supports, including: `ts`, `js`, `tsx`, `jsx`, `html`, `css`, `json`, `bash`, `sh`, `yaml`, `md`, `mdx`, `sql`, `python`, `rust`, `go`, `java`, `c`, `cpp`, and many more.
+### `code`
 
-## Themes
+**required**  
+**type:** `string`
 
-Star-Lite bundles Night Owl dark and light themes by default. You can customize this via the `expressiveCode` option in [configuration](/reference/configuration):
+The code to display.
 
-```ts
-starLiteDocs({
-  expressiveCode: {
-    themes: ["dracula", "github-light"],
-  },
-});
-```
+### `language`
 
-Set `expressiveCode: false` to disable the bundled integration entirely.
+**type:** `string`
+
+The language identifier used for syntax highlighting, e.g. `ts`, `bash`, `json`, or `css`.
+
+### `title`
+
+**type:** `string`
+
+A file name or title to display above the code.
+
+### `meta`
+
+**type:** `string`
+
+Expressive Code options written as they would appear after the language of a fenced code block, such as `title="example.js"`, `{2-3}`, `ins={3}`, `del={1}`, or `"text to mark"`.

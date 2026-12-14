@@ -1,67 +1,88 @@
 ---
 title: Asides
-description: Display callout boxes for tips, notes, cautions, and warnings.
+description: Learn how to use asides in Star-Lite Docs to display secondary information alongside a page’s main content.
 ---
 
-Asides (also called callouts or admonitions) display secondary information alongside the main content. They come in four variants with distinct colors and icons.
+To display secondary information alongside a page’s main content, use the `<Aside>` component.
+
+<Aside>
+    Include nonessential, supplementary information in an `<Aside>`.
+</Aside>
 
 ## Block type
 
 `star-lite.aside`
 
-## Fields
+## Usage
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `type` | string | `note`, `tip`, `caution`, or `danger` |
-| `title` | string | Custom title (defaults to the type name if empty) |
-| `content` | string | The callout body text |
+Display an aside (also known as “admonitions” or “callouts”) using the `<Aside>` component.
 
-## Variants
+An `<Aside>` can have an optional [`type`](#type) attribute, which controls the aside’s color, icon, and default title.
 
-- **Note** (blue) — general supplementary information
-- **Tip** (purple) — helpful suggestions or best practices
-- **Caution** (yellow) — important caveats the reader should be aware of
-- **Danger** (red) — warnings about destructive or irreversible actions
+<Example>
+<Aside>Some content in an aside.</Aside>
 
-## Markdown mode
+<Aside type="caution">Some cautionary content.</Aside>
 
-In markdown mode, asides use the `:::` fence syntax:
+<Aside type="tip">
 
-```markdown
-:::note
-This is a note.
-:::
+Other content is also supported in asides.
 
-:::tip[Custom title]
-Tips can have custom titles.
-:::
-
-:::caution
-Be careful with this.
-:::
-
-:::danger
-This action cannot be undone.
-:::
+```js
+// A code snippet, for example.
 ```
 
-The type goes after `:::` and an optional title can be placed in square brackets.
+</Aside>
 
-## Example
+<Aside type="danger">Do not give your password to anyone.</Aside>
+</Example>
 
-:::note
-This is a note aside. It displays general supplementary information.
-:::
+Star-Lite also provides a custom syntax for rendering asides in markdown as an alternative to the `<Aside>` component. See the [“Authoring Content”](/guides/authoring-content) guide for details of the custom syntax.
 
-:::tip[Pro tip]
-You can use asides to highlight important information that readers might otherwise miss.
-:::
+### Use custom titles
 
-:::caution
-Asides in markdown mode must have matching opening and closing `:::` fences.
-:::
+Override the default aside titles by using the [`title`](#title) attribute.
 
-:::danger
-Deleting a page from the admin cannot be undone.
-:::
+<Example>
+<Aside type="caution" title="Watch out!">
+	A warning aside *with* a custom title.
+</Aside>
+</Example>
+
+### Use custom icons
+
+Override the default aside icons by using the [`icon`](#icon) attribute set to the name of [one of Star-Lite’s built-in icons](/reference/icons).
+
+<Example>
+<Aside type="tip" icon="starlight">
+	A tip aside *with* a custom icon.
+</Aside>
+</Example>
+
+## `<Aside>` Props
+
+The `<Aside>` component accepts the following props:
+
+### `type`
+
+**type:** `'note' | 'tip' | 'caution' | 'danger'`  
+**default:** `'note'`
+
+The type of aside to display:
+
+- `note` asides (the default) are blue and display an information icon.
+- `tip` asides are purple and display a rocket icon.
+- `caution` asides are yellow and display a triangular warning icon.
+- `danger` asides are red and display an octagonal warning icon.
+
+### `title`
+
+**type:** `string`
+
+The title of the aside to display. If `title` is not set, the default title for the current aside `type` will be used.
+
+### `icon`
+
+**type:** `string`
+
+An aside can include an `icon` attribute set to the name of [one of Star-Lite’s built-in icons](/reference/icons).

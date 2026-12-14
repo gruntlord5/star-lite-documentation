@@ -1,41 +1,92 @@
 ---
 title: Tabs
-description: Display content in tabbed panels.
+description: Learn how to create tabbed interfaces in Star-Lite Docs to group equivalent information.
 ---
 
-Tabs group equivalent content into switchable panels — useful when showing the same task across different tools, languages, or platforms.
+To create a tabbed interface use the `<Tabs>` and `<TabItem>` components. Tabs are useful for grouping equivalent information where a user only needs to see one of several options.
+
+<Tabs>
+	<TabItem label="Stars">Sirius, Vega, Betelgeuse</TabItem>
+	<TabItem label="Moons">Io, Europa, Ganymede</TabItem>
+</Tabs>
 
 ## Block type
 
 `star-lite.tabs`
 
-## Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `id` | string | Optional section ID |
-| `tabsJson` | string | JSON array of `{ label, icon, content }` objects |
-
-## Format
-
-Each tab has a label (shown in the tab bar) and content (shown in the panel):
-
-```json
-[
-  { "label": "npm", "content": "```bash\nnpm install star-lite-docs\n```" },
-  { "label": "pnpm", "content": "```bash\npnpm add star-lite-docs\n```" },
-  { "label": "bun", "content": "```bash\nbun add star-lite-docs\n```" }
-]
-```
-
-Tabs can optionally include an `icon` field with an icon name from the [icon set](/reference/icons).
-
 ## Usage
 
-Add a tabs block from the admin block picker and enter the tabs JSON. The first tab is selected by default.
+Display a tabbed interface using the `<Tabs>` and `<TabItem>` components. Each `<TabItem>` must have a [`label`](#label) to display to users.
 
-Common use cases:
+<Example>
+<Tabs>
+	<TabItem label="Stars">Sirius, Vega, Betelgeuse</TabItem>
+	<TabItem label="Moons">Io, Europa, Ganymede</TabItem>
+</Tabs>
+</Example>
 
-- Package manager commands (npm / pnpm / yarn / bun)
-- Code examples in different languages
-- Platform-specific instructions (macOS / Linux / Windows)
+### Sync tabs
+
+Keep multiple tab groups synchronized by adding the [`syncKey`](#synckey) attribute.
+
+All `<Tabs>` on a page with the same `syncKey` value will display the same active label. This allows your reader to choose once (e.g. their operating system or package manager), and see their choice persisted across page navigations.
+
+To synchronize related tabs, add an identical `syncKey` property to each `<Tabs>` component and ensure that they all use the same `<TabItem>` labels:
+
+<Example>
+_Some stars:_
+
+<Tabs syncKey="constellations">
+	<TabItem label="Orion">Bellatrix, Rigel, Betelgeuse</TabItem>
+	<TabItem label="Gemini">Pollux, Castor A, Castor B</TabItem>
+</Tabs>
+
+_Some exoplanets:_
+
+<Tabs syncKey="constellations">
+	<TabItem label="Orion">HD 34445 b, Gliese 179 b, Wasp-82 b</TabItem>
+	<TabItem label="Gemini">Pollux b, HAT-P-24b, HD 50554 b</TabItem>
+</Tabs>
+</Example>
+
+### Add icons to tabs
+
+Include an icon in a tab item using the [`icon`](#icon) attribute set to the name of [one of Star-Lite’s built-in icons](/reference/icons) to display an icon next to the label.
+
+<Example>
+<Tabs>
+	<TabItem label="Stars" icon="star">
+		Sirius, Vega, Betelgeuse
+	</TabItem>
+	<TabItem label="Moons" icon="moon">
+		Io, Europa, Ganymede
+	</TabItem>
+</Tabs>
+</Example>
+
+## `<Tabs>` Props
+
+The `<Tabs>` component groups multiple `<TabItem>` components together and accepts the following props:
+
+### `syncKey`
+
+**type:** `string`
+
+A key used to keep multiple tab groups synchronized across multiple pages.
+
+## `<TabItem>` Props
+
+A set of tabs is composed of tab items, each with the following props:
+
+### `label`
+
+**required**  
+**type:** `string`
+
+A tab item must include a `label` attribute set to the text that will be displayed in the tab.
+
+### `icon`
+
+**type:** `string`
+
+Each tab item can include an `icon` attribute set to the name of [one of Star-Lite’s built-in icons](/reference/icons) to display an icon next to the label.

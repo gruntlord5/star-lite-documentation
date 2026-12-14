@@ -1,0 +1,1470 @@
+diff --git a/src/CodeBlock.astro b/src/CodeBlock.astro
+index bb80e474d9abff5e2ba92e90e939dc916c1601c4..0811ddb2f40e0bcce369651df099fc79c83887ca 100644
+--- a/src/CodeBlock.astro
++++ b/src/CodeBlock.astro
+@@ -5,4 +5,4 @@ const { node } = Astro.props;
+ if (!node?.code) return null;
+ ---
+ 
+-<Code code={node.code} lang={node.language || 'sql'} />
++<Code code={node.code} lang={node.language || 'sql'} title={node.title} meta={node.meta} />
+diff --git a/src/blocks/BlockContent.astro b/src/blocks/BlockContent.astro
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c8c992e632ec89ebd706646947bf08972edd48d
+--- /dev/null
++++ b/src/blocks/BlockContent.astro
+@@ -0,0 +1,49 @@
++---
++/**
++ * Renders a block's content: markdown as HTML, fenced code through Expressive
++ * Code, and component tags (content.ts) through their blocks' components,
++ * marked nested so the page's block editor does not treat them as page blocks.
++ */
++import { Code } from 'astro-expressive-code/components';
++import '../style/badges.css';
++import DocsAside from './DocsAside.astro';
++import DocsBadge from './DocsBadge.astro';
++import DocsCard from './DocsCard.astro';
++import DocsCardGrid from './DocsCardGrid.astro';
++import DocsExample from './DocsExample.astro';
++import DocsFileTree from './DocsFileTree.astro';
++import DocsIcon from './DocsIcon.astro';
++import DocsLinkButton from './DocsLinkButton.astro';
++import DocsLinkCard from './DocsLinkCard.astro';
++import DocsSteps from './DocsSteps.astro';
++import DocsTabs from './DocsTabs.astro';
++import { splitContent } from './content';
++import { blockMarkdownToHtml } from './inline-markdown';
++
++interface Props {
++  content: string;
++}
++
++const components: Record<string, any> = {
++  'star-lite.aside': DocsAside,
++  'star-lite.badge': DocsBadge,
++  'star-lite.card': DocsCard,
++  'star-lite.cardGrid': DocsCardGrid,
++  'star-lite.example': DocsExample,
++  'star-lite.fileTree': DocsFileTree,
++  'star-lite.icon': DocsIcon,
++  'star-lite.linkButton': DocsLinkButton,
++  'star-lite.linkCard': DocsLinkCard,
++  'star-lite.steps': DocsSteps,
++  'star-lite.tabs': DocsTabs,
++};
++
++const segments = splitContent(Astro.props.content);
++---
++
++{segments.map((s) => {
++  if (s.type === 'code') return s.code.trim() ? <Code code={s.code} lang={s.lang} meta={s.meta} /> : null;
++  if (s.type === 'markdown') return <Fragment set:html={blockMarkdownToHtml(s.text)} />;
++  const Component = components[s.node._type];
++  return Component ? <Component node={s.node} nested /> : null;
++})}
+diff --git a/src/blocks/DocsAside.astro b/src/blocks/DocsAside.astro
+index 7bb4a18c4be4257cd46e0874658153bc6b1e6677..9a1906af47e0cda5d75351100d1744414e9044ef 100644
+--- a/src/blocks/DocsAside.astro
++++ b/src/blocks/DocsAside.astro
+@@ -1,29 +1,40 @@
+ ---
+ import Icon from '../Icon.astro';
+-import { blockMarkdownToHtml } from './inline-markdown';
++import type { Icons } from '../Icons';
++import BlockContent from './BlockContent.astro';
++import { isPlainContent } from './content';
+ 
+ export interface Props {
+   node: {
+     id?: string;
+     type?: 'note' | 'tip' | 'caution' | 'danger';
+     title?: string;
++    icon?: string;
+     content?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
+-const { type = 'note', title, content } = node;
++const { node, nested = false } = Astro.props;
++const { type = 'note', title, icon, content } = node;
+ 
+ const icons = { note: 'information', tip: 'rocket', caution: 'warning', danger: 'error' } as const;
++const iconName = (icon || icons[type]) as keyof typeof Icons;
+ const displayTitle = title || type.charAt(0).toUpperCase() + type.slice(1);
+-const renderedContent = content ? blockMarkdownToHtml(content) : '';
++const editable = !nested && !!content && isPlainContent(content);
+ ---
+ 
+-<aside aria-label={displayTitle} class={`emdash-block-wrap starlight-aside starlight-aside--${type}`} data-block-type="star-lite.aside" data-block-props={JSON.stringify(node)}>
++<aside
++  aria-label={displayTitle}
++  class:list={[{ 'emdash-block-wrap': !nested }, 'starlight-aside', `starlight-aside--${type}`]}
++  data-block-type={nested ? undefined : 'star-lite.aside'}
++  data-block-props={nested ? undefined : JSON.stringify(node)}
++>
+   <p class="starlight-aside__title" aria-hidden="true">
+-    <Icon name={icons[type]} class="starlight-aside__icon" /><span data-sl-edit="title">{displayTitle}</span>
++    <Icon name={iconName} class="starlight-aside__icon" /><span data-sl-edit={nested ? undefined : 'title'}>{displayTitle}</span>
+   </p>
+-  {renderedContent && (
+-    <div class="starlight-aside__content" data-sl-edit="content" set:html={renderedContent} />
++  {content && (
++    <div class="starlight-aside__content" data-sl-edit={editable ? 'content' : undefined}><BlockContent content={content} /></div>
+   )}
+ </aside>
+diff --git a/src/blocks/DocsBadge.astro b/src/blocks/DocsBadge.astro
+index 0da72c446eec4f706d56cbedfbc803a3d2d360cc..d0d951e31cc389896dc3d9a95bb252a233edea03 100644
+--- a/src/blocks/DocsBadge.astro
++++ b/src/blocks/DocsBadge.astro
+@@ -1,72 +1,29 @@
+ ---
++import '../style/badges.css';
++
+ export interface Props {
+   node: {
+     id?: string;
+     text?: string;
+     variant?: 'default' | 'note' | 'tip' | 'caution' | 'danger' | 'success';
+     size?: 'small' | 'medium' | 'large';
++    class?: string;
++    style?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
+-const { text, variant = 'default', size = 'medium' } = node;
++const { node, nested = false } = Astro.props;
++const { text, variant = 'default', size = 'medium', class: className, style } = node;
+ ---
+ 
+ {text && (
+-  <span class:list={['emdash-block-wrap', 'sl-badge', variant, size]} data-block-type="star-lite.badge" data-block-props={JSON.stringify(node)} data-sl-edit="text">{text}</span>
++  <span
++    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-badge', variant, size, className]}
++    style={style}
++    data-block-type={nested ? undefined : 'star-lite.badge'}
++    data-block-props={nested ? undefined : JSON.stringify(node)}
++    data-sl-edit={nested ? undefined : 'text'}
++  >{text}</span>
+ )}
+-
+-<style>
+-  .sl-badge {
+-    display: inline-block;
+-    border: 1px solid var(--sl-color-border-badge);
+-    border-radius: 0.25rem;
+-    font-family: var(--sl-font-system-mono);
+-    line-height: normal;
+-    color: var(--sl-color-text-badge);
+-    background-color: var(--sl-color-bg-badge);
+-    overflow-wrap: anywhere;
+-  }
+-  .default {
+-    --sl-color-bg-badge: var(--sl-color-accent-low);
+-    --sl-color-border-badge: var(--sl-color-accent);
+-    --sl-color-text-badge: #fff;
+-  }
+-  .note {
+-    --sl-color-bg-badge: var(--sl-color-blue-low);
+-    --sl-color-border-badge: var(--sl-color-blue);
+-    --sl-color-text-badge: #fff;
+-  }
+-  .danger {
+-    --sl-color-bg-badge: var(--sl-color-red-low);
+-    --sl-color-border-badge: var(--sl-color-red);
+-    --sl-color-text-badge: #fff;
+-  }
+-  .success {
+-    --sl-color-bg-badge: var(--sl-color-green-low);
+-    --sl-color-border-badge: var(--sl-color-green);
+-    --sl-color-text-badge: #fff;
+-  }
+-  .caution {
+-    --sl-color-bg-badge: var(--sl-color-orange-low);
+-    --sl-color-border-badge: var(--sl-color-orange);
+-    --sl-color-text-badge: #fff;
+-  }
+-  .tip {
+-    --sl-color-bg-badge: var(--sl-color-purple-low);
+-    --sl-color-border-badge: var(--sl-color-purple);
+-    --sl-color-text-badge: #fff;
+-  }
+-  .small {
+-    font-size: var(--sl-text-xs);
+-    padding: 0.125rem 0.25rem;
+-  }
+-  .medium {
+-    font-size: var(--sl-text-sm);
+-    padding: 0.175rem 0.35rem;
+-  }
+-  .large {
+-    font-size: var(--sl-text-base);
+-    padding: 0.225rem 0.45rem;
+-  }
+-</style>
+diff --git a/src/blocks/DocsCard.astro b/src/blocks/DocsCard.astro
+index 699d54be14cd6905e3bfa8ca96df63e8f4c2a7ab..ba45a0a424c5fab4072ec2e2902e26fe1443eefc 100644
+--- a/src/blocks/DocsCard.astro
++++ b/src/blocks/DocsCard.astro
+@@ -1,7 +1,8 @@
+ ---
+ import Icon from '../Icon.astro';
+ import type { Icons } from '../Icons';
+-import { blockMarkdownToHtml } from './inline-markdown';
++import BlockContent from './BlockContent.astro';
++import { isPlainContent } from './content';
+ 
+ export interface Props {
+   node: {
+@@ -11,9 +12,11 @@ export interface Props {
+     color?: string;
+     content?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
++const { node, nested = false } = Astro.props;
+ const { title, icon, color, content } = node;
+ 
+ const colorVariables: Record<string, { border: string; bg: string }> = {
+@@ -29,12 +32,17 @@ const cardStyle = color && colorVariables[color]
+   : '';
+ ---
+ 
+-<article class="emdash-block-wrap card sl-flex" style={cardStyle} data-block-type="star-lite.card" data-block-props={JSON.stringify(node)}>
++<article
++  class:list={[{ 'emdash-block-wrap': !nested }, 'card', 'sl-flex']}
++  style={cardStyle}
++  data-block-type={nested ? undefined : 'star-lite.card'}
++  data-block-props={nested ? undefined : JSON.stringify(node)}
++>
+   <p class="title sl-flex">
+     {icon && <Icon name={icon as keyof typeof Icons} class="icon" size="1.333em" />}
+-    {title && <span data-sl-edit="title" set:html={title} />}
++    {title && <span data-sl-edit={nested ? undefined : 'title'} set:html={title} />}
+   </p>
+-  {content && <div class="body" data-sl-edit="content" set:html={blockMarkdownToHtml(content)} />}
++  {content && <div class="body" data-sl-edit={!nested && isPlainContent(content) ? 'content' : undefined}><BlockContent content={content} /></div>}
+   <slot />
+ </article>
+ 
+@@ -48,10 +56,11 @@ const cardStyle = color && colorVariables[color]
+     flex-direction: column;
+     gap: clamp(0.5rem, calc(0.125rem + 1vw), 1rem);
+   }
+-  .card:nth-child(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
+-  .card:nth-child(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
+-  .card:nth-child(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
+-  .card:nth-child(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
++  /* Colors follow the card's position among cards only, not among the other page blocks beside it. */
++  .card:nth-of-type(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
++  .card:nth-of-type(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
++  .card:nth-of-type(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
++  .card:nth-of-type(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
+   .title {
+     font-weight: 600;
+     font-size: var(--sl-text-h4);
+@@ -60,7 +69,7 @@ const cardStyle = color && colorVariables[color]
+     gap: 1rem;
+     align-items: center;
+   }
+-  .card .icon {
++  .card :global(.icon) {
+     border: 1px solid var(--sl-card-border);
+     background-color: var(--sl-card-bg);
+     padding: 0.2em;
+diff --git a/src/blocks/DocsCardGrid.astro b/src/blocks/DocsCardGrid.astro
+index a25fccb0fbf41f5fff1f0c0eb050b5c85d22fe76..05cb264d239e3488b242db5f6726cc7c5db76f86 100644
+--- a/src/blocks/DocsCardGrid.astro
++++ b/src/blocks/DocsCardGrid.astro
+@@ -1,7 +1,7 @@
+ ---
+ import Icon from '../Icon.astro';
+ import type { Icons } from '../Icons';
+-import { blockMarkdownToHtml } from './inline-markdown';
++import BlockContent from './BlockContent.astro';
+ 
+ export interface Props {
+   node: {
+@@ -9,9 +9,11 @@ export interface Props {
+     cardsJson?: string;
+     stagger?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
++const { node, nested = false } = Astro.props;
+ const { cardsJson, stagger } = node;
+ 
+ interface CardItem {
+@@ -28,7 +30,11 @@ const isStagger = stagger === 'true';
+ const hasContentCards = cards.some((c) => c.icon || c.content);
+ ---
+ 
+-<div class:list={['emdash-block-wrap', 'card-grid', { stagger: isStagger }]} data-block-type="star-lite.cardGrid" data-block-props={JSON.stringify(node)}>
++<div
++  class:list={[{ 'emdash-block-wrap': !nested }, 'card-grid', { stagger: isStagger }]}
++  data-block-type={nested ? undefined : 'star-lite.cardGrid'}
++  data-block-props={nested ? undefined : JSON.stringify(node)}
++>
+   {cards.map((card) =>
+     hasContentCards ? (
+       <article class="card sl-flex">
+@@ -36,7 +42,7 @@ const hasContentCards = cards.some((c) => c.icon || c.content);
+           {card.icon && <Icon name={card.icon as keyof typeof Icons} class="icon" size="1.333em" />}
+           {card.title && <span set:html={card.title} />}
+         </p>
+-        {card.content && <div class="body" set:html={blockMarkdownToHtml(card.content)} />}
++        {card.content && <div class="body"><BlockContent content={card.content} /></div>}
+       </article>
+     ) : (
+       <div class="sl-link-card">
+@@ -82,10 +88,10 @@ const hasContentCards = cards.some((c) => c.icon || c.content);
+     flex-direction: column;
+     gap: clamp(0.5rem, calc(0.125rem + 1vw), 1rem);
+   }
+-  .card:nth-child(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
+-  .card:nth-child(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
+-  .card:nth-child(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
+-  .card:nth-child(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
++  .card:nth-of-type(4n + 1) { --sl-card-border: var(--sl-color-orange); --sl-card-bg: var(--sl-color-orange-low); }
++  .card:nth-of-type(4n + 3) { --sl-card-border: var(--sl-color-green); --sl-card-bg: var(--sl-color-green-low); }
++  .card:nth-of-type(4n + 4) { --sl-card-border: var(--sl-color-red); --sl-card-bg: var(--sl-color-red-low); }
++  .card:nth-of-type(4n + 5) { --sl-card-border: var(--sl-color-blue); --sl-card-bg: var(--sl-color-blue-low); }
+   .card .title {
+     font-weight: 600;
+     font-size: var(--sl-text-h4);
+diff --git a/src/blocks/DocsExample.astro b/src/blocks/DocsExample.astro
+new file mode 100644
+index 0000000000000000000000000000000000000000..bebb0f8104c1538bf68c2dca227714e91d8233c3
+--- /dev/null
++++ b/src/blocks/DocsExample.astro
+@@ -0,0 +1,37 @@
++---
++/**
++ * A live example: a Preview tab rendering the example's content and a Code tab
++ * showing that same content, syntax highlighted, so the two always match.
++ */
++import DocsTabs from './DocsTabs.astro';
++
++export interface Props {
++  node: {
++    id?: string;
++    code?: string;
++    lang?: string;
++  };
++  nested?: boolean;
++}
++
++const { node, nested = false } = Astro.props;
++const code = (node.code ?? '').trim();
++const lang = node.lang || 'mdx';
++// Fence the code with more backticks than any run inside it, so fences in the example stay in it.
++const longestRun = Math.max(0, ...[...code.matchAll(/`+/g)].map((m) => m[0].length));
++const fence = '`'.repeat(Math.max(3, longestRun + 1));
++const tabs = [
++  { label: 'Preview', content: code },
++  { label: 'Code', content: `${fence}${lang}\n${code}\n${fence}` },
++];
++---
++
++{code && (
++  <div
++    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-example']}
++    data-block-type={nested ? undefined : 'star-lite.example'}
++    data-block-props={nested ? undefined : JSON.stringify(node)}
++  >
++    <DocsTabs node={{ tabsJson: JSON.stringify(tabs) }} nested />
++  </div>
++)}
+diff --git a/src/blocks/DocsFileTree.astro b/src/blocks/DocsFileTree.astro
+index 583dae630894438b83eb8aa481560ecf5c919f41..a793eee57c90e0907c1482791a42d1cc917cc1bc 100644
+--- a/src/blocks/DocsFileTree.astro
++++ b/src/blocks/DocsFileTree.astro
+@@ -1,13 +1,18 @@
+ ---
++import { fileTreeToHtml } from './file-tree';
++
+ export interface Props {
+   node: {
+     id?: string;
++    tree?: string;
+     treeHtml?: string;
+   };
+ }
+ 
+ const { node } = Astro.props;
+-const { treeHtml } = node;
++// `tree` is a markdown list; `treeHtml` holds prebuilt markup, or a markdown list as well.
++const source = node.tree || node.treeHtml || '';
++const treeHtml = source.trim().startsWith('<') ? source : source.trim() ? fileTreeToHtml(source) : '';
+ ---
+ 
+ {treeHtml && (
+diff --git a/src/blocks/DocsIcon.astro b/src/blocks/DocsIcon.astro
+index c4e7259b444ca221fabaca7b297753f57650cc12..62ee9cc0f1863a08f1caaeceb917dff4b541a643 100644
+--- a/src/blocks/DocsIcon.astro
++++ b/src/blocks/DocsIcon.astro
+@@ -9,13 +9,14 @@ export interface Props {
+     label?: string;
+     color?: string;
+     size?: string;
++    class?: string;
+   };
+ }
+ 
+ const { node } = Astro.props;
+-const { name, label, color, size } = node;
++const { name, label, color, size, class: className } = node;
+ ---
+ 
+ {name && (
+-  <Icon name={name as keyof typeof Icons} label={label} color={color} size={size} />
++  <Icon name={name as keyof typeof Icons} label={label} color={color} size={size} class={className} />
+ )}
+diff --git a/src/blocks/DocsLinkButton.astro b/src/blocks/DocsLinkButton.astro
+index 18a2ccf5da085ecdc8399a247a23adb56b7816b3..b0e040feb9858e24e95b3ba3acf9df4efbd02b12 100644
+--- a/src/blocks/DocsLinkButton.astro
++++ b/src/blocks/DocsLinkButton.astro
+@@ -11,16 +11,23 @@ export interface Props {
+     iconPlacement?: 'start' | 'end';
+     variant?: 'primary' | 'secondary' | 'minimal';
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
++const { node, nested = false } = Astro.props;
+ const { text, href, icon, iconPlacement = 'end', variant = 'primary' } = node;
+ ---
+ 
+ {text && href && (
+-  <a class:list={['emdash-block-wrap', 'sl-link-button not-content', variant]} href={href} data-block-type="star-lite.linkButton" data-block-props={JSON.stringify(node)}>
++  <a
++    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-link-button not-content', variant]}
++    href={href}
++    data-block-type={nested ? undefined : 'star-lite.linkButton'}
++    data-block-props={nested ? undefined : JSON.stringify(node)}
++  >
+     {icon && iconPlacement === 'start' && <Icon name={icon as keyof typeof Icons} size="1.5rem" />}
+-    <span data-sl-edit="text">{text}</span>
++    <span data-sl-edit={nested ? undefined : 'text'}>{text}</span>
+     {icon && iconPlacement === 'end' && <Icon name={icon as keyof typeof Icons} size="1.5rem" />}
+   </a>
+ )}
+diff --git a/src/blocks/DocsLinkCard.astro b/src/blocks/DocsLinkCard.astro
+index 35a2d0680991d0298019efadc0863620fc8529f4..0f119c3ac642e171252d5f92666c0fea03e86e8b 100644
+--- a/src/blocks/DocsLinkCard.astro
++++ b/src/blocks/DocsLinkCard.astro
+@@ -9,19 +9,25 @@ export interface Props {
+     description?: string;
+     target?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
++const { node, nested = false } = Astro.props;
+ const { title, href, description, target } = node;
+ ---
+ 
+ {title && href && (
+-  <div class="emdash-block-wrap sl-link-card" data-block-type="star-lite.linkCard" data-block-props={JSON.stringify(node)}>
++  <div
++    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-link-card']}
++    data-block-type={nested ? undefined : 'star-lite.linkCard'}
++    data-block-props={nested ? undefined : JSON.stringify(node)}
++  >
+     <span class="sl-flex stack">
+       <a href={href} target={target}>
+-        <span class="title" data-sl-edit="title" set:html={title} />
++        <span class="title" data-sl-edit={nested ? undefined : 'title'} set:html={title} />
+       </a>
+-      {description && <span class="description" data-sl-edit="description" set:html={description} />}
++      {description && <span class="description" data-sl-edit={nested ? undefined : 'description'} set:html={description} />}
+     </span>
+     <Icon name="right-arrow" size="1.333em" class="icon" />
+   </div>
+@@ -60,14 +66,14 @@ const { title, href, description, target } = node;
+     color: var(--sl-color-gray-3);
+     line-height: 1.5;
+   }
+-  .icon {
++  .sl-link-card :global(.icon) {
+     color: var(--sl-color-gray-3);
+   }
+   .sl-link-card:hover {
+     background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+     border-color: var(--sl-color-gray-2);
+   }
+-  .sl-link-card:hover .icon {
++  .sl-link-card:hover :global(.icon) {
+     color: var(--sl-color-white);
+   }
+ </style>
+diff --git a/src/blocks/DocsSteps.astro b/src/blocks/DocsSteps.astro
+index e1f2fefaa7784d8e2e1c32bd2c5f08240aeea59f..689c2ce5d6f794eb7bf5f244f834233b3f336a55 100644
+--- a/src/blocks/DocsSteps.astro
++++ b/src/blocks/DocsSteps.astro
+@@ -1,5 +1,5 @@
+ ---
+-import { inlineMarkdownToHtml } from './inline-markdown';
++import BlockContent from './BlockContent.astro';
+ 
+ export interface Props {
+   node: {
+@@ -7,9 +7,11 @@ export interface Props {
+     start?: number;
+     stepsJson?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
++const { node, nested = false } = Astro.props;
+ const { stepsJson } = node;
+ const start = node.start || 1;
+ 
+@@ -18,15 +20,21 @@ interface StepItem {
+ }
+ 
+ const steps: StepItem[] = stepsJson ? JSON.parse(stepsJson) : [];
+-const renderedSteps = steps.map(s => ({ content: inlineMarkdownToHtml(s.content) }));
+ const stepsStyle = start > 1 ? `--sl-steps-start: ${start - 1}` : undefined;
+ ---
+ 
+ {steps.length > 0 && (
+-  <ol role="list" class="emdash-block-wrap sl-steps" start={start} style={stepsStyle} data-block-type="star-lite.steps" data-block-props={JSON.stringify(node)}>
+-    {renderedSteps.map((step) => (
++  <ol
++    role="list"
++    class:list={[{ 'emdash-block-wrap': !nested }, 'sl-steps']}
++    start={start}
++    style={stepsStyle}
++    data-block-type={nested ? undefined : 'star-lite.steps'}
++    data-block-props={nested ? undefined : JSON.stringify(node)}
++  >
++    {steps.map((step) => (
+       <li>
+-        <Fragment set:html={step.content} />
++        <BlockContent content={step.content} />
+       </li>
+     ))}
+   </ol>
+diff --git a/src/blocks/DocsTabs.astro b/src/blocks/DocsTabs.astro
+index 73672c0b0dfddd9653b73607f7a08b1e4082ed5f..3beab9f601da64b960a0f2445e58a2f0582b0004 100644
+--- a/src/blocks/DocsTabs.astro
++++ b/src/blocks/DocsTabs.astro
+@@ -1,74 +1,105 @@
+ ---
+-import { blockMarkdownToHtml } from './inline-markdown';
+-import { Code } from 'astro-expressive-code/components';
++import Icon from '../Icon.astro';
++import type { Icons } from '../Icons';
++import BlockContent from './BlockContent.astro';
++import type { TabItem } from './content';
+ 
+ export interface Props {
+   node: {
+     id?: string;
+     tabsJson?: string;
++    syncKey?: string;
+   };
++  /** Rendered inside another block's content: no block-editing wrapper. */
++  nested?: boolean;
+ }
+ 
+-const { node } = Astro.props;
+-const { tabsJson } = node;
+-
+-interface TabItem {
+-  label: string;
+-  icon?: string;
+-  content: string;
+-}
++const { node, nested = false } = Astro.props;
++const { tabsJson, syncKey } = node;
+ 
+ const tabs: TabItem[] = tabsJson ? JSON.parse(tabsJson) : [];
+ const tabsetId = `tabs-${node.id || Math.random().toString(36).slice(2)}`;
+ 
+-// Precompute code fence match for each tab
+-const tabRenders = tabs.map((tab) => {
+-  const m = tab.content.trim().match(/^```(\w*)\n([\s\S]*)\n```\s*$/);
+-  return m ? { type: 'code' as const, lang: m[1] || 'text', code: m[2] } : { type: 'html' as const, html: tab.content.trim().startsWith('<') ? tab.content : blockMarkdownToHtml(tab.content) };
+-});
++// The restore script is inlined once per page, before the first synced tabs, to avoid a flash of the wrong tab.
++const restoreScriptSymbol = Symbol.for('star-lite:did-render-synced-tabs-restore-script');
++const locals = Astro.locals as Record<symbol, boolean | undefined>;
++const renderRestoreScript = !!syncKey && locals[restoreScriptSymbol] !== true;
++if (syncKey) locals[restoreScriptSymbol] = true;
++
++const blockAttrs = nested
++  ? {}
++  : {
++      class: 'emdash-block-wrap',
++      'data-block-type': 'star-lite.tabs',
++      'data-block-props': JSON.stringify(node).replace(/</g, '\\u003c').replace(/>/g, '\\u003e'),
++    };
+ ---
+ 
++{renderRestoreScript && <script is:inline>
++  (() => {
++    class StarlightTabsRestore extends HTMLElement {
++      connectedCallback() {
++        const starlightTabs = this.closest('starlight-tabs');
++        if (!(starlightTabs instanceof HTMLElement) || typeof localStorage === 'undefined') return;
++        const syncKey = starlightTabs.dataset.syncKey;
++        if (!syncKey) return;
++        const label = localStorage.getItem(`starlight-synced-tabs__${syncKey}`);
++        if (!label) return;
++        const tabs = [...starlightTabs.querySelectorAll(':scope > .tablist-wrapper [role="tab"]')];
++        const tabIndexToRestore = tabs.findIndex(
++          (tab) => tab instanceof HTMLAnchorElement && tab.textContent?.trim() === label
++        );
++        const panels = starlightTabs.querySelectorAll(':scope > [role="tabpanel"]');
++        const newTab = tabs[tabIndexToRestore];
++        const newPanel = panels[tabIndexToRestore];
++        if (tabIndexToRestore < 1 || !newTab || !newPanel) return;
++        tabs[0]?.setAttribute('aria-selected', 'false');
++        tabs[0]?.setAttribute('tabindex', '-1');
++        panels?.[0]?.setAttribute('hidden', 'true');
++        newTab.removeAttribute('tabindex');
++        newTab.setAttribute('aria-selected', 'true');
++        newPanel.removeAttribute('hidden');
++      }
++    }
++    if (!customElements.get('starlight-tabs-restore')) customElements.define('starlight-tabs-restore', StarlightTabsRestore);
++  })();
++</script>}
++
+ {tabs.length > 0 && (
+-  <starlight-tabs class="emdash-block-wrap" data-block-type="star-lite.tabs" data-block-props={JSON.stringify(node).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')}>
++  <starlight-tabs {...blockAttrs} data-sync-key={syncKey}>
+     <div class="tablist-wrapper not-content">
+       <ul role="tablist">
+-        {tabs.map((tab, idx) => {
+-          const panelId = `${tabsetId}-panel-${idx}`;
+-          const tabId = `${tabsetId}-tab-${idx}`;
+-          return (
+-            <li role="presentation" class="tab">
+-              <a
+-                role="tab"
+-                href={`#${panelId}`}
+-                id={tabId}
+-                aria-selected={idx === 0 ? 'true' : 'false'}
+-                tabindex={idx !== 0 ? -1 : 0}
+-              >
+-                {tab.label}
+-              </a>
+-            </li>
+-          );
+-        })}
++        {tabs.map((tab, idx) => (
++          <li role="presentation" class="tab">
++            <a
++              role="tab"
++              href={`#${tabsetId}-panel-${idx}`}
++              id={`${tabsetId}-tab-${idx}`}
++              aria-selected={idx === 0 ? 'true' : 'false'}
++              tabindex={idx !== 0 ? -1 : 0}
++            >
++              {tab.icon && <Icon name={tab.icon as keyof typeof Icons} />}
++              {tab.label}
++            </a>
++          </li>
++        ))}
+       </ul>
+     </div>
+-    {tabs.map((tab, idx) => {
+-      const panelId = `${tabsetId}-panel-${idx}`;
+-      const tabId = `${tabsetId}-tab-${idx}`;
+-      return (
+-        <div
+-          role="tabpanel"
+-          id={panelId}
+-          aria-labelledby={tabId}
+-          hidden={idx !== 0}
+-        >
+-          {tabRenders[idx].type === 'code' ? (
+-            <Code code={tabRenders[idx].code} lang={tabRenders[idx].lang} />
+-          ) : (
+-            <Fragment set:html={tabRenders[idx].html} />
+-          )}
+-        </div>
+-      );
+-    })}
++    {tabs.map((tab, idx) => (
++      <div
++        role="tabpanel"
++        id={`${tabsetId}-panel-${idx}`}
++        aria-labelledby={`${tabsetId}-tab-${idx}`}
++        hidden={idx !== 0}
++      >
++        {/^<[a-z]/.test(tab.content.trim()) ? (
++          <Fragment set:html={tab.content} />
++        ) : (
++          <BlockContent content={tab.content} />
++        )}
++      </div>
++    ))}
++    {syncKey && <starlight-tabs-restore />}
+   </starlight-tabs>
+ )}
+ 
+@@ -112,14 +143,25 @@ const tabRenders = tabs.map((tab) => {
+ 
+ <script>
+   class StarlightTabs extends HTMLElement {
++    static #syncedTabs = new Map<string, StarlightTabs[]>();
++
+     tabs: HTMLAnchorElement[];
+     panels: HTMLElement[];
++    #syncKey: string | undefined;
++    #storageKeyPrefix = 'starlight-synced-tabs__';
+ 
+     constructor() {
+       super();
+-      const tablist = this.querySelector<HTMLUListElement>('[role="tablist"]')!;
++      const tablist = this.querySelector<HTMLUListElement>(':scope > .tablist-wrapper [role="tablist"]')!;
+       this.tabs = [...tablist.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
+       this.panels = [...this.querySelectorAll<HTMLElement>(':scope > [role="tabpanel"]')];
++      this.#syncKey = this.dataset.syncKey;
++
++      if (this.#syncKey) {
++        const syncedTabs = StarlightTabs.#syncedTabs.get(this.#syncKey) ?? [];
++        syncedTabs.push(this);
++        StarlightTabs.#syncedTabs.set(this.#syncKey, syncedTabs);
++      }
+ 
+       this.tabs.forEach((tab, i) => {
+         tab.addEventListener('click', (e) => {
+@@ -131,7 +173,7 @@ const tabRenders = tabs.map((tab) => {
+         });
+ 
+         tab.addEventListener('keydown', (e) => {
+-          const index = this.tabs.indexOf(e.currentTarget as any);
++          const index = this.tabs.indexOf(e.currentTarget as HTMLAnchorElement);
+           const nextIndex =
+             e.key === 'ArrowLeft' ? index - 1
+             : e.key === 'ArrowRight' ? index + 1
+@@ -147,8 +189,11 @@ const tabRenders = tabs.map((tab) => {
+       });
+     }
+ 
+-    switchTab(newTab: HTMLAnchorElement | null | undefined, index: number) {
++    switchTab(newTab: HTMLAnchorElement | null | undefined, index: number, shouldSync = true) {
+       if (!newTab) return;
++      // Keep synced tabs from shifting the page when panels change height.
++      const previousTabsOffset = shouldSync ? this.getBoundingClientRect().top : 0;
++
+       this.tabs.forEach((tab) => {
+         tab.setAttribute('aria-selected', 'false');
+         tab.setAttribute('tabindex', '-1');
+@@ -160,9 +205,36 @@ const tabRenders = tabs.map((tab) => {
+       if (newPanel) newPanel.hidden = false;
+       newTab.removeAttribute('tabindex');
+       newTab.setAttribute('aria-selected', 'true');
+-      newTab.focus();
++      if (shouldSync) {
++        newTab.focus();
++        StarlightTabs.#syncTabs(this, newTab);
++        window.scrollTo({
++          top: window.scrollY + (this.getBoundingClientRect().top - previousTabsOffset),
++          behavior: 'instant',
++        });
++      }
++    }
++
++    #persistSyncedTabs(label: string) {
++      if (!this.#syncKey || typeof localStorage === 'undefined') return;
++      localStorage.setItem(this.#storageKeyPrefix + this.#syncKey, label);
++    }
++
++    static #syncTabs(emitter: StarlightTabs, newTab: HTMLAnchorElement) {
++      const syncKey = emitter.#syncKey;
++      const label = newTab.textContent?.trim();
++      if (!syncKey || !label) return;
++      const syncedTabs = StarlightTabs.#syncedTabs.get(syncKey);
++      if (!syncedTabs) return;
++      for (const receiver of syncedTabs) {
++        if (receiver === emitter) continue;
++        const labelIndex = receiver.tabs.findIndex((tab) => tab.textContent?.trim() === label);
++        if (labelIndex === -1) continue;
++        receiver.switchTab(receiver.tabs[labelIndex], labelIndex, false);
++      }
++      emitter.#persistSyncedTabs(label);
+     }
+   }
+ 
+-  customElements.define('starlight-tabs', StarlightTabs);
++  if (!customElements.get('starlight-tabs')) customElements.define('starlight-tabs', StarlightTabs);
+ </script>
+diff --git a/src/blocks/content.ts b/src/blocks/content.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b91d4715413feb5abd7827a047a75a99165e3dec
+--- /dev/null
++++ b/src/blocks/content.ts
+@@ -0,0 +1,251 @@
++/**
++ * Parses block content: markdown with fenced code and Starlight-style component
++ * tags (`<Card>`, `<Tabs>`, `<Steps>`, …). Each tag becomes the node of the
++ * matching block, so `BlockContent.astro` renders it with that block's component.
++ */
++import { dedent } from './inline-markdown';
++
++export interface TabItem {
++  label: string;
++  icon?: string;
++  content: string;
++}
++
++export interface BlockNode {
++  _type: string;
++  [field: string]: unknown;
++}
++
++export type ContentSegment =
++  | { type: 'markdown'; text: string }
++  | { type: 'code'; lang: string; meta: string; code: string }
++  | { type: 'block'; node: BlockNode };
++
++const COMPONENTS = new Set([
++  'Aside',
++  'Badge',
++  'Card',
++  'CardGrid',
++  'Example',
++  'FileTree',
++  'Icon',
++  'LinkButton',
++  'LinkCard',
++  'Steps',
++  'Tabs',
++]);
++
++interface OpenTag {
++  name: string;
++  attrs: Record<string, string>;
++  selfClosing: boolean;
++  /** Text after the opening tag on its last line. */
++  rest: string;
++  /** Index of the line after the opening tag. */
++  next: number;
++}
++
++/** Index of the `>` closing a tag, skipping quoted values and `{…}` expressions. */
++function tagEnd(s: string): number {
++  let quote = '';
++  let braces = 0;
++  for (let k = 0; k < s.length; k++) {
++    const c = s[k];
++    if (quote) {
++      if (c === quote) quote = '';
++    } else if (c === '"' || c === "'") quote = c;
++    else if (c === '{') braces++;
++    else if (c === '}') braces--;
++    else if (c === '>' && braces === 0) return k;
++  }
++  return -1;
++}
++
++function parseAttrs(str: string): Record<string, string> {
++  const attrs: Record<string, string> = {};
++  const regex = /([\w-]+)(?:=(?:"([^"]*)"|'([^']*)'))?/g;
++  let m: RegExpExecArray | null;
++  while ((m = regex.exec(str)) !== null) attrs[m[1]] = m[2] ?? m[3] ?? 'true';
++  return attrs;
++}
++
++/** Read an opening tag named in `names` at `lines[i]`; it may span several lines. */
++function readOpenTag(lines: string[], i: number, names: Set<string>): OpenTag | null {
++  const name = lines[i].trim().match(/^<([A-Z]\w*)/)?.[1];
++  if (!name || !names.has(name)) return null;
++  let text = lines[i].trim();
++  let j = i;
++  for (;;) {
++    const end = tagEnd(text);
++    if (end !== -1) {
++      let inner = text.slice(name.length + 1, end).trim();
++      const selfClosing = inner.endsWith('/');
++      if (selfClosing) inner = inner.slice(0, -1);
++      return { name, attrs: parseAttrs(inner), selfClosing, rest: text.slice(end + 1), next: j + 1 };
++    }
++    if (++j >= lines.length) return null;
++    text += ' ' + lines[j].trim();
++  }
++}
++
++/** Read the body of `open` up to its matching closing tag. */
++function readBody(lines: string[], open: OpenTag): { body: string; next: number } {
++  if (open.selfClosing) return { body: '', next: open.next };
++  const close = `</${open.name}>`;
++  const sameLine = open.rest.indexOf(close);
++  if (sameLine !== -1) return { body: open.rest.slice(0, sameLine), next: open.next };
++  const body: string[] = open.rest.trim() ? [open.rest] : [];
++  const opener = new RegExp(`^<${open.name}[\\s>]`);
++  let depth = 1;
++  let i = open.next;
++  while (i < lines.length) {
++    const t = lines[i].trim();
++    if (opener.test(t) && !t.endsWith('/>') && !t.includes(close)) depth++;
++    if (t === close && --depth === 0) break;
++    body.push(lines[i]);
++    i++;
++  }
++  return { body: body.join('\n'), next: i + 1 };
++}
++
++const text = (body: string) => dedent(body).trim();
++const optional = (attrs: Record<string, string>, keys: string[]) =>
++  Object.fromEntries(keys.filter((k) => attrs[k]).map((k) => [k, attrs[k]]));
++
++function parseTabItems(body: string): TabItem[] {
++  const lines = body.split('\n');
++  const tabs: TabItem[] = [];
++  let i = 0;
++  while (i < lines.length) {
++    const open = readOpenTag(lines, i, new Set(['TabItem']));
++    if (!open) {
++      i++;
++      continue;
++    }
++    const item = readBody(lines, open);
++    tabs.push({ label: open.attrs.label ?? '', ...optional(open.attrs, ['icon']), content: text(item.body) });
++    i = item.next;
++  }
++  return tabs;
++}
++
++/** Each top-level numbered item is a step; the indented lines under it belong to it. */
++function parseSteps(body: string): { content: string }[] {
++  const steps: { content: string }[] = [];
++  let current: { first: string; rest: string[] } | null = null;
++  const finish = () => {
++    if (current) steps.push({ content: [current.first, dedent(current.rest.join('\n'))].join('\n').trim() });
++  };
++  for (const line of dedent(body).split('\n')) {
++    const item = line.match(/^\d+\.\s+(.+)/);
++    if (item) {
++      finish();
++      current = { first: item[1], rest: [] };
++    } else if (current) current.rest.push(line);
++  }
++  finish();
++  return steps;
++}
++
++function parseCards(body: string): Record<string, string>[] {
++  const lines = body.split('\n');
++  const cards: Record<string, string>[] = [];
++  let i = 0;
++  while (i < lines.length) {
++    const open = readOpenTag(lines, i, new Set(['Card', 'LinkCard']));
++    if (!open) {
++      i++;
++      continue;
++    }
++    const card = readBody(lines, open);
++    cards.push(
++      open.name === 'Card'
++        ? { title: open.attrs.title ?? '', ...optional(open.attrs, ['icon', 'color']), content: text(card.body) }
++        : { title: open.attrs.title ?? '', ...optional(open.attrs, ['href', 'description', 'target']) },
++    );
++    i = card.next;
++  }
++  return cards;
++}
++
++function toNode(name: string, a: Record<string, string>, body: string): BlockNode {
++  switch (name) {
++    case 'Aside':
++      return { _type: 'star-lite.aside', type: a.type || 'note', ...optional(a, ['title', 'icon']), content: text(body) };
++    case 'Badge':
++      return { _type: 'star-lite.badge', text: a.text ?? '', ...optional(a, ['variant', 'size', 'class', 'style']) };
++    case 'Card':
++      return { _type: 'star-lite.card', title: a.title ?? '', ...optional(a, ['icon', 'color']), content: text(body) };
++    case 'CardGrid':
++      return { _type: 'star-lite.cardGrid', cardsJson: JSON.stringify(parseCards(body)), ...(a.stagger && { stagger: 'true' }) };
++    case 'Example':
++      return { _type: 'star-lite.example', code: text(body), ...optional(a, ['lang']) };
++    case 'FileTree':
++      return { _type: 'star-lite.fileTree', tree: text(body) };
++    case 'Icon':
++      return { _type: 'star-lite.icon', name: a.name ?? '', ...optional(a, ['label', 'color', 'size', 'class']) };
++    case 'LinkButton':
++      return { _type: 'star-lite.linkButton', text: text(body).replace(/\s+/g, ' '), href: a.href ?? '', ...optional(a, ['icon', 'iconPlacement', 'variant']) };
++    case 'LinkCard':
++      return { _type: 'star-lite.linkCard', title: a.title ?? '', href: a.href ?? '', ...optional(a, ['description', 'target']) };
++    case 'Steps':
++      return { _type: 'star-lite.steps', stepsJson: JSON.stringify(parseSteps(body)), ...optional(a, ['start']) };
++    default:
++      return { _type: 'star-lite.tabs', tabsJson: JSON.stringify(parseTabItems(body)), ...optional(a, ['syncKey']) };
++  }
++}
++
++/** Parse the component tag starting at `lines[i]`, or return null when the line is not one. */
++export function parseComponent(lines: string[], i: number): { node: BlockNode; next: number } | null {
++  const open = readOpenTag(lines, i, COMPONENTS);
++  if (!open) return null;
++  const { body, next } = readBody(lines, open);
++  return { node: toNode(open.name, open.attrs, body), next };
++}
++
++/** Split block content into markdown, fenced code, and component segments. */
++export function splitContent(content: string): ContentSegment[] {
++  const lines = dedent(content).split('\n');
++  const segments: ContentSegment[] = [];
++  let markdown: string[] = [];
++  const flush = () => {
++    if (markdown.join('').trim()) segments.push({ type: 'markdown', text: markdown.join('\n') });
++    markdown = [];
++  };
++
++  let i = 0;
++  while (i < lines.length) {
++    const fence = lines[i].trim().match(/^(`{3,})(\S*)\s*(.*)$/);
++    if (fence) {
++      flush();
++      const codeLines: string[] = [];
++      const indent = lines[i].match(/^ */)![0].length;
++      i++;
++      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) {
++        codeLines.push(lines[i].slice(Math.min(indent, lines[i].match(/^ */)![0].length)));
++        i++;
++      }
++      i++;
++      segments.push({ type: 'code', lang: fence[2] || 'text', meta: fence[3], code: codeLines.join('\n') });
++      continue;
++    }
++
++    const component = parseComponent(lines, i);
++    if (component) {
++      flush();
++      segments.push({ type: 'block', node: component.node });
++      i = component.next;
++      continue;
++    }
++
++    markdown.push(lines[i]);
++    i++;
++  }
++  flush();
++  return segments;
++}
++
++/** True when content is plain markdown, so it can be edited in place as text. */
++export function isPlainContent(content: string): boolean {
++  return splitContent(content).every((s) => s.type === 'markdown');
++}
+diff --git a/src/blocks/entry.ts b/src/blocks/entry.ts
+index c7b8894d3e43bb77523a3cb52d6707de5248839b..643f76d4f505eb33f13c188dbcb57b648189d927 100644
+--- a/src/blocks/entry.ts
++++ b/src/blocks/entry.ts
+@@ -39,6 +39,7 @@ export function createPlugin() {
+ 					fields: [
+ 						{ type: "text_input", action_id: "id", label: "Section ID" },
+ 						{ type: "text_input", action_id: "tabsJson", label: "Tabs (JSON: [{label, icon, content}])" },
++						{ type: "text_input", action_id: "syncKey", label: "Sync key (tabs with the same key switch together)" },
+ 					],
+ 				},
+ 				{
+@@ -62,6 +63,7 @@ export function createPlugin() {
+ 					fields: [
+ 						{ type: "text_input", action_id: "id", label: "Section ID" },
+ 						{ type: "text_input", action_id: "cardsJson", label: "Cards (JSON)" },
++						{ type: "text_input", action_id: "stagger", label: "Stagger (true)" },
+ 					],
+ 				},
+ 				{
+@@ -72,6 +74,7 @@ export function createPlugin() {
+ 					fields: [
+ 						{ type: "text_input", action_id: "type", label: "Type (note, tip, caution, danger)" },
+ 						{ type: "text_input", action_id: "title", label: "Title" },
++						{ type: "text_input", action_id: "icon", label: "Icon name (overrides the type's icon)" },
+ 						{ type: "text_input", action_id: "content", label: "Content" },
+ 					],
+ 				},
+@@ -98,6 +101,8 @@ export function createPlugin() {
+ 						{ type: "text_input", action_id: "text", label: "Badge text" },
+ 						{ type: "text_input", action_id: "variant", label: "Variant" },
+ 						{ type: "text_input", action_id: "size", label: "Size (small, medium, large)" },
++						{ type: "text_input", action_id: "class", label: "CSS class" },
++						{ type: "text_input", action_id: "style", label: "Inline style" },
+ 					],
+ 				},
+ 				{
+@@ -106,7 +111,7 @@ export function createPlugin() {
+ 					icon: "link",
+ 					description: "File and directory tree display",
+ 					fields: [
+-						{ type: "text_input", action_id: "treeHtml", label: "Tree HTML" },
++						{ type: "text_input", action_id: "tree", label: "Tree (markdown list)" },
+ 					],
+ 				},
+ 				{
+@@ -118,6 +123,8 @@ export function createPlugin() {
+ 						{ type: "text_input", action_id: "name", label: "Icon name" },
+ 						{ type: "text_input", action_id: "label", label: "Accessible label" },
+ 						{ type: "text_input", action_id: "size", label: "Size" },
++						{ type: "text_input", action_id: "color", label: "Color" },
++						{ type: "text_input", action_id: "class", label: "CSS class" },
+ 					],
+ 				},
+ 				{
+@@ -129,6 +136,7 @@ export function createPlugin() {
+ 						{ type: "text_input", action_id: "text", label: "Button text" },
+ 						{ type: "text_input", action_id: "href", label: "URL" },
+ 						{ type: "text_input", action_id: "icon", label: "Icon name" },
++						{ type: "text_input", action_id: "iconPlacement", label: "Icon placement (start, end)" },
+ 						{ type: "text_input", action_id: "variant", label: "Variant (primary, secondary, minimal)" },
+ 					],
+ 				},
+@@ -139,6 +147,17 @@ export function createPlugin() {
+ 					description: "Numbered step-by-step instructions",
+ 					fields: [
+ 						{ type: "text_input", action_id: "stepsJson", label: "Steps (JSON: [{content}])" },
++						{ type: "text_input", action_id: "start", label: "Start number" },
++					],
++				},
++				{
++					type: "star-lite.example",
++					label: "Example",
++					icon: "link",
++					description: "Live example with Preview and Code tabs",
++					fields: [
++						{ type: "text_input", action_id: "code", label: "Example (markdown and component tags)" },
++						{ type: "text_input", action_id: "lang", label: "Code language (default mdx)" },
+ 					],
+ 				},
+ 				{
+diff --git a/src/blocks/file-tree.ts b/src/blocks/file-tree.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..66f375196008392cfd1e25ca39f88c5dbca5b19c
+--- /dev/null
++++ b/src/blocks/file-tree.ts
+@@ -0,0 +1,104 @@
++/**
++ * Convert a markdown list into the file-tree markup Starlight's `<FileTree>` renders.
++ *
++ * - Nested items, or a name ending in `/`, render as directories.
++ * - `**name**` highlights an entry; text after the name is a comment.
++ * - `` `name` `` escapes special characters; `...` or `…` is a placeholder.
++ */
++import { definitions } from '../file-tree-icons';
++import { Icons, type IconName } from '../Icons';
++
++interface TreeNode {
++  name: string;
++  comment: string;
++  highlight: boolean;
++  children: TreeNode[];
++}
++
++const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++
++function inlineHtml(s: string): string {
++  return escapeHtml(s)
++    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
++    .replace(/\*(.+?)\*/g, '<em>$1</em>')
++    .replace(/`([^`]+)`/g, '<code>$1</code>');
++}
++
++function fileIconName(fileName: string): IconName {
++  const files = definitions.files as Record<string, string>;
++  const extensions = definitions.extensions as Record<string, string>;
++  const partials = definitions.partials as Record<string, string>;
++  if (files[fileName]) return files[fileName] as IconName;
++  const firstDot = fileName.indexOf('.');
++  if (firstDot !== -1) {
++    let ext = fileName.slice(firstDot);
++    while (ext) {
++      if (extensions[ext]) return extensions[ext] as IconName;
++      const next = ext.indexOf('.', 1);
++      if (next === -1) break;
++      ext = ext.slice(next);
++    }
++  }
++  for (const [partial, icon] of Object.entries(partials)) {
++    if (fileName.includes(partial)) return icon as IconName;
++  }
++  return 'seti:default';
++}
++
++const treeIcon = (name: IconName, label?: string) =>
++  `<svg ${label ? `aria-label="${label}"` : 'aria-hidden="true"'} class="tree-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">${Icons[name]}</svg>`;
++
++function parse(markdown: string): TreeNode[] {
++  const root: TreeNode = { name: '', comment: '', highlight: false, children: [] };
++  const stack: { indent: number; node: TreeNode }[] = [{ indent: -1, node: root }];
++  for (const line of markdown.split('\n')) {
++    const m = line.match(/^(\s*)[-*]\s+(.*)$/);
++    if (!m) continue;
++    const indent = m[1].replace(/\t/g, '  ').length;
++    const text = m[2].trim();
++    const bold = text.match(/^\*\*(.+?)\*\*\s*(.*)$/);
++    const quoted = text.match(/^`([^`]+)`\s*(.*)$/);
++    let name: string;
++    let comment: string;
++    if (bold) {
++      name = bold[1].replace(/^`(.*)`$/, '$1');
++      comment = bold[2];
++    } else if (quoted) {
++      name = quoted[1];
++      comment = quoted[2];
++    } else {
++      name = text.split(/\s+/)[0];
++      comment = text.slice(name.length).trim();
++    }
++    const node: TreeNode = { name, comment, highlight: !!bold, children: [] };
++    while (stack[stack.length - 1].indent >= indent) stack.pop();
++    stack[stack.length - 1].node.children.push(node);
++    stack.push({ indent, node });
++  }
++  return root.children;
++}
++
++function render(nodes: TreeNode[]): string {
++  return (
++    '<ul>' +
++    nodes
++      .map((n) => {
++        if (n.name === '...' || n.name === '…') return '<li class="empty">…</li>';
++        const isDir = n.name.endsWith('/') || n.children.length > 0;
++        const name = n.name.replace(/\/$/, '');
++        const icon = isDir ? treeIcon('seti:folder', 'Directory') : treeIcon(fileIconName(name));
++        const label = `<span${n.highlight ? ' class="highlight"' : ''}>${icon}${escapeHtml(name)}</span>`;
++        const comment = n.comment ? `<span class="comment">${inlineHtml(n.comment)}</span>` : '';
++        const entry = `<span class="tree-entry">${label}${comment}</span>`;
++        if (!isDir) return `<li class="file">${entry}</li>`;
++        const inner = n.children.length ? render(n.children) : '<ul><li class="empty">…</li></ul>';
++        return `<li class="directory"><details open><summary>${entry}</summary>${inner}</details></li>`;
++      })
++      .join('') +
++    '</ul>'
++  );
++}
++
++export function fileTreeToHtml(markdown: string): string {
++  return render(parse(markdown));
++}
+diff --git a/src/blocks/index.ts b/src/blocks/index.ts
+index 05fcec8159e1a15ecbcd76020d1e912797aec008..d4c9d7558d912ef711ca42753f495a3297d42ae5 100644
+--- a/src/blocks/index.ts
++++ b/src/blocks/index.ts
+@@ -8,6 +8,7 @@ import DocsFileTree from "./DocsFileTree.astro";
+ import DocsIcon from "./DocsIcon.astro";
+ import DocsLinkButton from "./DocsLinkButton.astro";
+ import DocsSteps from "./DocsSteps.astro";
++import DocsExample from "./DocsExample.astro";
+ import DocsHtml from "./DocsHtml.astro";
+ import DocsHero from "./DocsHero.astro";
+ import DocsImage from "./DocsImage.astro";
+@@ -31,4 +32,5 @@ export const blockComponents = {
+ 	"star-lite.icon": DocsIcon,
+ 	"star-lite.linkButton": DocsLinkButton,
+ 	"star-lite.steps": DocsSteps,
++	"star-lite.example": DocsExample,
+ };
+diff --git a/src/blocks/inline-markdown.ts b/src/blocks/inline-markdown.ts
+index 7455c6bfe26aef1bf0b1114ff4d5ba555e2aac1a..dffd893c5ec4ca4dde5cf6f70580c25d9d947cb1 100644
+--- a/src/blocks/inline-markdown.ts
++++ b/src/blocks/inline-markdown.ts
+@@ -3,6 +3,13 @@
+  */
+ export function inlineMarkdownToHtml(text: string): string {
+   return text
++    // <Badge ... /> → badge span (styled by style/badges.css)
++    .replace(/<Badge\s+([^>]*?)\s*\/>/g, (_match, attrs) => {
++      const props = parseAttrs(attrs);
++      const classes = ['sl-badge', props.variant || 'default', props.size || 'medium', props.class].filter(Boolean).join(' ');
++      const style = props.style ? ` style="${props.style}"` : '';
++      return `<span class="${classes}"${style}>${escapeHtml(props.text || '')}</span>`;
++    })
+     // <LinkCard ... /> → rendered link card HTML
+     .replace(/<LinkCard\s+(.*?)\s*\/>/g, (_match, attrs) => {
+       const props = parseAttrs(attrs);
+@@ -36,21 +43,33 @@ function escapeHtml(s: string): string {
+ export function blockMarkdownToHtml(text: string): string {
+   const lines = text.split('\n');
+   const parts: string[] = [];
+-  let inList = false;
++  let list: 'ul' | 'ol' | null = null;
++  let para: string[] = [];
+   let i = 0;
+ 
++  const flushPara = () => {
++    if (para.length) parts.push(`<p>${inlineMarkdownToHtml(para.join(' '))}</p>`);
++    para = [];
++  };
++  const closeList = () => {
++    if (list) parts.push(`</${list}>`);
++    list = null;
++  };
++
+   while (i < lines.length) {
+     const line = lines[i];
+     const trimmed = line.trim();
+ 
+     // Code fence
+-    const fenceMatch = trimmed.match(/^```(\w*)/);
++    const fenceMatch = trimmed.match(/^(`{3,})(\w*)/);
+     if (fenceMatch) {
+-      if (inList) { parts.push('</ul>'); inList = false; }
+-      const lang = fenceMatch[1] || '';
++      flushPara();
++      closeList();
++      const fence = fenceMatch[1];
++      const lang = fenceMatch[2] || '';
+       const codeLines: string[] = [];
+       i++;
+-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
++      while (i < lines.length && !lines[i].trim().startsWith(fence)) {
+         codeLines.push(lines[i]);
+         i++;
+       }
+@@ -61,28 +80,45 @@ export function blockMarkdownToHtml(text: string): string {
+     }
+ 
+     if (!trimmed) {
+-      if (inList) { parts.push('</ul>'); inList = false; }
++      flushPara();
++      closeList();
+       i++;
+       continue;
+     }
+ 
+     const bulletMatch = trimmed.match(/^[-*]\s+(.*)/);
+-    if (bulletMatch) {
+-      if (!inList) { parts.push('<ul>'); inList = true; }
+-      parts.push(`<li>${inlineMarkdownToHtml(bulletMatch[1])}</li>`);
++    const orderedMatch = trimmed.match(/^\d+\.\s+(.*)/);
++    if (bulletMatch || orderedMatch) {
++      flushPara();
++      const tag = bulletMatch ? 'ul' : 'ol';
++      if (list !== tag) {
++        closeList();
++        parts.push(`<${tag}>`);
++        list = tag;
++      }
++      parts.push(`<li>${inlineMarkdownToHtml((bulletMatch ?? orderedMatch)![1])}</li>`);
+       i++;
+       continue;
+     }
+ 
+-    if (inList) { parts.push('</ul>'); inList = false; }
+-    parts.push(`<p>${inlineMarkdownToHtml(trimmed)}</p>`);
++    closeList();
++    para.push(trimmed);
+     i++;
+   }
+ 
+-  if (inList) parts.push('</ul>');
++  flushPara();
++  closeList();
+   return parts.join('\n');
+ }
+ 
++/** Remove the indentation shared by every non-blank line. */
++export function dedent(text: string): string {
++  const lines = text.replace(/\t/g, '  ').split('\n');
++  const indents = lines.filter((l) => l.trim()).map((l) => l.match(/^ */)![0].length);
++  const min = indents.length ? Math.min(...indents) : 0;
++  return lines.map((l) => l.slice(min)).join('\n');
++}
++
+ function parseAttrs(str: string): Record<string, string> {
+   const attrs: Record<string, string> = {};
+   const regex = /(\w+)="([^"]*)"/g;
+diff --git a/src/preprocess.ts b/src/preprocess.ts
+index e4a355848a8809890f0962b1b8da11b1a65f30d7..d93dbea9e9b67f84b2d860cf1a4d2844caf01121 100644
+--- a/src/preprocess.ts
++++ b/src/preprocess.ts
+@@ -100,7 +100,7 @@ export function preprocessImages(ptBlocks: any[]): void {
+ }
+ 
+ function renderSpan(child: any, markDefs: any[] = []): string {
+-	let text = (child.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
++	let text = (child.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+ 	if (!text) return "";
+ 	const marks: string[] = child.marks || [];
+ 	for (const mark of marks) {
+diff --git a/src/style/badges.css b/src/style/badges.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa8a40bc622855a8ffe3d514cbf556d958d260d8
+--- /dev/null
++++ b/src/style/badges.css
+@@ -0,0 +1,60 @@
++/* Badges, shared by the badge block and badges written inline in block content. */
++.sl-badge {
++  display: inline-block;
++  border: 1px solid var(--sl-color-border-badge);
++  border-radius: 0.25rem;
++  font-family: var(--sl-font-system-mono);
++  line-height: normal;
++  color: var(--sl-color-text-badge);
++  background-color: var(--sl-color-bg-badge);
++  overflow-wrap: anywhere;
++}
++.sl-badge.default {
++  --sl-color-bg-badge: var(--sl-color-accent-low);
++  --sl-color-border-badge: var(--sl-color-accent);
++  --sl-color-text-badge: #fff;
++}
++.sl-badge.note {
++  --sl-color-bg-badge: var(--sl-color-blue-low);
++  --sl-color-border-badge: var(--sl-color-blue);
++  --sl-color-text-badge: #fff;
++}
++.sl-badge.danger {
++  --sl-color-bg-badge: var(--sl-color-red-low);
++  --sl-color-border-badge: var(--sl-color-red);
++  --sl-color-text-badge: #fff;
++}
++.sl-badge.success {
++  --sl-color-bg-badge: var(--sl-color-green-low);
++  --sl-color-border-badge: var(--sl-color-green);
++  --sl-color-text-badge: #fff;
++}
++.sl-badge.caution {
++  --sl-color-bg-badge: var(--sl-color-orange-low);
++  --sl-color-border-badge: var(--sl-color-orange);
++  --sl-color-text-badge: #fff;
++}
++.sl-badge.tip {
++  --sl-color-bg-badge: var(--sl-color-purple-low);
++  --sl-color-border-badge: var(--sl-color-purple);
++  --sl-color-text-badge: #fff;
++}
++/* Light theme: the darker "high" shades keep the white text readable, as in Starlight. */
++:root[data-theme='light'] .sl-badge.default { --sl-color-bg-badge: var(--sl-color-accent-high); }
++:root[data-theme='light'] .sl-badge.note { --sl-color-bg-badge: var(--sl-color-blue-high); }
++:root[data-theme='light'] .sl-badge.danger { --sl-color-bg-badge: var(--sl-color-red-high); }
++:root[data-theme='light'] .sl-badge.success { --sl-color-bg-badge: var(--sl-color-green-high); }
++:root[data-theme='light'] .sl-badge.caution { --sl-color-bg-badge: var(--sl-color-orange-high); }
++:root[data-theme='light'] .sl-badge.tip { --sl-color-bg-badge: var(--sl-color-purple-high); }
++.sl-badge.small {
++  font-size: var(--sl-text-xs);
++  padding: 0.125rem 0.25rem;
++}
++.sl-badge.medium {
++  font-size: var(--sl-text-sm);
++  padding: 0.175rem 0.35rem;
++}
++.sl-badge.large {
++  font-size: var(--sl-text-base);
++  padding: 0.225rem 0.45rem;
++}

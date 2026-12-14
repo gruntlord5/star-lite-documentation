@@ -1,35 +1,71 @@
 ---
 title: Icons
-description: Display inline icons from the Star-Lite icon set.
+description: Learn how to display icons in Star-Lite Docs.
 ---
 
-The icon block renders an inline SVG icon from Star-Lite's built-in icon set (inherited from Starlight).
+To display icons from Star-Lite’s [built-in icon set](/reference/icons), use the `<Icon>` component.
+
+<Icon
+	name="open-book"
+	color="var(--sl-color-text-accent)"
+	size="4rem"
+/>
 
 ## Block type
 
 `star-lite.icon`
 
-## Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `name` | string | Icon name (see [Icons Reference](/reference/icons)) |
-| `label` | string | Accessible label for screen readers |
-| `color` | string | Icon color |
-| `size` | string | Icon size |
-
 ## Usage
 
-Add an icon block from the admin block picker. Icons render inline and can be placed alongside text content.
+Display an icon using the `<Icon>` component. An icon requires a [`name`](#name) set to [one of Star-Lite’s built-in icons](/reference/icons) and can optionally include a [`label`](#label) to provide context for screen readers.
 
-Icons are also used as properties in other block types:
+<Example>
+<Icon name="star" />
+<Icon name="starlight" label="The Starlight logo" />
+</Example>
 
-- **Hero actions** — the `icon` field in each action object
-- **Cards** — the `icon` field on `star-lite.card`
-- **Link buttons** — the `icon` field on `star-lite.linkButton`
+### Customize icons
 
-## Available icons
+The [`size`](#size) and [`color`](#color) attributes can be used to adjust the icon’s appearance using CSS units and color values. The [`class`](#class) attribute can be used to add custom CSS classes to the icon.
 
-Star-Lite includes 93 icons covering UI elements, actions, and brand logos. See the [Icons Reference](/reference/icons) for the full list.
+<Example>
+<Icon name="star" color="goldenrod" size="2rem" />
+<Icon name="rocket" color="var(--sl-color-text-accent)" />
+</Example>
 
-Common icons: `right-arrow`, `external`, `pencil`, `document`, `rocket`, `star`, `information`, `warning`, `error`, `github`, `discord`.
+## `<Icon>` Props
+
+The `<Icon>` component accepts the following props:
+
+### `name`
+
+**required**  
+**type:** `string`
+
+The name of the icon to display set to [one of Star-Lite’s built-in icons](/reference/icons).
+
+### `label`
+
+**type:** `string`
+
+An optional label to provide context for assistive technologies, such as screen readers.
+
+When `label` is not set, the icon will be completely hidden from assistive technologies. In this case, make sure the context is still understandable without the icon. For example, a link containing only the icon **must** include the `label` attribute in order to be accessible, but if a link contains text and the icon is purely decorative, omitting the `label` may make sense.
+
+### `size`
+
+**type:** `string`
+
+The size of the icon using CSS units.
+
+### `color`
+
+**type:** `string`
+
+The color of the icon using a CSS color value.
+
+### `class`
+
+**type:** `string`
+
+Custom CSS classes to add to the icon.

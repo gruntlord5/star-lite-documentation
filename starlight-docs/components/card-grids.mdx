@@ -1,42 +1,74 @@
 ---
 title: Card Grids
-description: Arrange multiple cards in a responsive grid layout.
+description: Learn how to wrap multiple cards in a grid in Star-Lite Docs.
 ---
 
-Card grids arrange multiple cards in a responsive column layout.
+To wrap multiple [`<Card>`](/components/cards) or [`<LinkCard>`](/components/link-cards) components in a grid, use the `<CardGrid>` component.
+
+<CardGrid>
+	<Card title="Stars" icon="star">
+		Sirius, Vega, Betelgeuse
+	</Card>
+	<Card title="Moons" icon="moon">
+		Io, Europa, Ganymede
+	</Card>
+</CardGrid>
 
 ## Block type
 
 `star-lite.cardGrid`
 
-## Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `id` | string | Optional section ID for linking |
-| `cardsJson` | string | JSON array of card objects |
-
-## Card format
-
-Each card in the `cardsJson` array has the same fields as a standalone [Card](/components/cards):
-
-```json
-[
-  {
-    "title": "First Card",
-    "icon": "rocket",
-    "content": "Card body text."
-  },
-  {
-    "title": "Second Card",
-    "icon": "pencil",
-    "content": "Another card."
-  }
-]
-```
-
 ## Usage
 
-Card grids are commonly used on landing pages or feature overview sections. The grid automatically adjusts the number of columns based on the viewport width.
+### Group cards
 
-To edit a card grid, hover over it in Edit mode and click **Edit** to modify the JSON.
+Display multiple [`<Card>`](/components/cards) components side-by-side when there’s enough space by grouping them using the `<CardGrid>` component.
+
+<Example>
+<CardGrid>
+	<Card title="Check this out" icon="open-book">
+		Interesting content you want to highlight.
+	</Card>
+	<Card title="Other feature" icon="information">
+		More information you want to share.
+	</Card>
+</CardGrid>
+</Example>
+
+### Group link cards
+
+Display multiple [`<LinkCard>`](/components/link-cards) components side-by-side when there’s enough space by grouping them using the `<CardGrid>` component.
+
+<Example>
+<CardGrid>
+	<LinkCard title="Authoring Markdown" href="/guides/authoring-content/" />
+	<LinkCard title="Components" href="/components/using-components/" />
+</CardGrid>
+</Example>
+
+### Stagger cards
+
+Shift the second column of the grid vertically to add visual interest by adding the [`stagger`](#stagger) attribute to the `<CardGrid>` component.
+
+This attribute is useful on your home page to display your project’s key features.
+
+<Example>
+<CardGrid stagger>
+	<Card title="Check this out" icon="open-book">
+		Interesting content you want to highlight.
+	</Card>
+	<Card title="Other feature" icon="information">
+		More information you want to share.
+	</Card>
+</CardGrid>
+</Example>
+
+## `<CardGrid>` Props
+
+The `<CardGrid>` component accepts the following props:
+
+### `stagger`
+
+**type:** `boolean`
+
+Defines whether to stagger the cards in the grid or not.

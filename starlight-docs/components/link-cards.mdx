@@ -1,35 +1,70 @@
 ---
 title: Link Cards
-description: Display links as prominent navigation cards.
+description: Learn how to display links prominently as cards in Star-Lite Docs.
 ---
 
-Link cards render a link as a styled card with a title, description, and arrow indicator — useful for directing readers to related pages.
+To display links to different pages prominently, use the `<LinkCard>` component.
+
+<LinkCard
+	title="Customizing Star-Lite"
+	description="Learn how to make your Star-Lite site your own with custom styles, fonts, and more."
+	href="/guides/customization/"
+/>
 
 ## Block type
 
 `star-lite.linkCard`
 
-## Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `id` | string | Optional section ID |
-| `title` | string | Card title |
-| `href` | string | Link URL |
-| `description` | string | Description text below the title |
-| `target` | string | Link target (e.g. `_blank` for new tab) |
-
 ## Usage
 
-Link cards are ideal for "next steps" sections, related pages, or navigation between sections of your docs. They render as full-width clickable cards with the title, description, and a directional arrow.
+Display a link prominently using the `<LinkCard>` component. Each `<LinkCard>` requires a [`title`](#title) and an [`href`](#href) attribute.
 
-## Example
+<Example>
+<LinkCard title="Authoring Markdown" href="/guides/authoring-content/" />
+</Example>
 
-```json
-{
-  "_type": "star-lite.linkCard",
-  "title": "Getting Started",
-  "href": "/getting-started",
-  "description": "Learn how to set up your first Star-Lite Docs site."
-}
-```
+### Add a link description
+
+Add a short description to a link card using the [`description`](#description) attribute.
+
+<Example>
+<LinkCard
+	title="Internationalization"
+	href="/guides/i18n/"
+	description="Configure Starlight to support multiple languages."
+/>
+</Example>
+
+### Group link cards
+
+Display multiple link cards side-by-side when there’s enough space by grouping them using the [`<CardGrid>`](/components/card-grids) component. See the [“Group link cards”](/components/card-grids#group-link-cards) guide for an example.
+
+## `<LinkCard>` Props
+
+The `<LinkCard>` component accepts the following props:
+
+### `title`
+
+**required**  
+**type:** `string`
+
+The title of the link card to display.
+
+### `href`
+
+**required**  
+**type:** `string`
+
+The URL to link to when the card is interacted with.
+
+### `description`
+
+**type:** `string`
+
+An optional description to display below the title.
+
+### `target`
+
+**type:** `string`
+
+The link target, e.g. `_blank` to open the link in a new tab.
